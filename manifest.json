@@ -1,0 +1,14 @@
+{
+  "name": "Les Canetons — Elternportal",
+  "short_name": "Canetons",
+  "description": "Deutsch-Französische Kita Wiesbaden — Elternportal",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f5f8f5",
+  "theme_color": "#1a6b4a",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

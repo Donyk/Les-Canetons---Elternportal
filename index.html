@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Les Canetons — Elternportal</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#1a6b4a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Canetons" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦆</text></svg>" />
+  <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      background: #f5f8f5;
+      font-family: 'Libre Franklin', 'Segoe UI', -apple-system, sans-serif;
+      color: #1a1a2e;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overscroll-behavior: none;
+      -webkit-font-smoothing: antialiased;
+    }
+    #root { min-height: 100vh; min-height: 100dvh; }
+
+    /* Safe area padding for notch devices */
+    .app-header {
+      padding-top: max(16px, env(safe-area-inset-top));
+    }
+    .app-footer {
+      padding-bottom: max(24px, env(safe-area-inset-bottom));
+    }
+
+    /* Scrollbar hide for tab bar */
+    .tab-scroll::-webkit-scrollbar { display: none; }
+    .tab-scroll { scrollbar-width: none; }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.35s ease forwards; }
+
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+
+    @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* iOS-style touch feedback */
+    .tap-target { -webkit-tap-highlight-color: transparent; }
+    .tap-target:active { opacity: 0.7; }
+
+    /* Install banner */
+    .install-banner {
+      background: linear-gradient(135deg, #1a6b4a, #2d8f65);
+      color: #fff;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .install-btn {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+      border: 1.5px solid rgba(255,255,255,0.4);
+      border-radius: 20px;
+      padding: 6px 16px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+    .install-dismiss {
+      background: none;
+      border: none;
+      color: rgba(255,255,255,0.6);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 0 4px;
+      line-height: 1;
+    }
+  </style>
+
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.9/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useMemo, useEffect, useRef } = React;
+
+/* ═══════════════════════════════════════
+   TRANSLATIONS
+   ═══════════════════════════════════════ */
+const LANG = {
+  de: {
+    title: "Les Canetons",
+    subtitle: "Elternportal",
+    tagline: "Deutsch-Französische Kita Wiesbaden",
+    tabs: { dashboard: "Übersicht", laundry: "Wäsche", jobs: "Elternjobs", schedule: "Tagesablauf", events: "Termine" },
+    welcome: "Willkommen",
+    nextLaundry: "Nächster Wäschedienst",
+    yourJob: "Dein Elternjob",
+    upcomingEvents: "Nächste Termine",
+    week: "KW",
+    family: "Familie",
+    status: "Status",
+    done: "Erledigt",
+    pending: "Ausstehend",
+    current: "Diese Woche",
+    krippe: "Krippe",
+    kindergarten: "Kindergarten",
+    members: "Mitglieder",
+    switchLang: "🇫🇷 FR",
+    yourTurn: "Du bist dran!",
+    weeksUntil: "Wochen bis du dran bist",
+    rotationInfo: "Rotation alle ~6 Wochen pro Familie",
+    rotationSub: "Eigene Kinderwäsche immer selbst + Kita-Wäsche laut Rotation",
+    familyLabel: "Familie",
+    childrenNote: "Krippe · 2 Kinder eingeschrieben",
+    today: "Heute",
+    thisWeek: "Diese Woche",
+    yourRole: "Dein Job",
+    families: "Familien",
+    installPrompt: "Zum Startbildschirm hinzufügen",
+    installBtn: "Installieren",
+    proto: "Prototyp",
+    builtWith: "Gebaut mit",
+  },
+  fr: {
+    title: "Les Canetons",
+    subtitle: "Portail Parents",
+    tagline: "Crèche franco-allemande de Wiesbaden",
+    tabs: { dashboard: "Aperçu", laundry: "Lessive", jobs: "Rôles", schedule: "Journée", events: "Événements" },
+    welcome: "Bienvenue",
+    nextLaundry: "Prochain service lessive",
+    yourJob: "Ton rôle",
+    upcomingEvents: "Prochains événements",
+    week: "Sem.",
+    family: "Famille",
+    status: "Statut",
+    done: "Fait",
+    pending: "En attente",
+    current: "Cette semaine",
+    krippe: "Crèche",
+    kindergarten: "Jardin d'enfants",
+    members: "Membres",
+    switchLang: "🇩🇪 DE",
+    yourTurn: "C'est ton tour !",
+    weeksUntil: "semaines avant ton tour",
+    rotationInfo: "Rotation toutes les ~6 semaines par famille",
+    rotationSub: "Linge de votre enfant toujours vous-même + linge crèche selon rotation",
+    familyLabel: "Famille",
+    childrenNote: "Crèche · 2 enfants inscrits",
+    today: "Aujourd'hui",
+    thisWeek: "Cette semaine",
+    yourRole: "Ton rôle",
+    families: "familles",
+    installPrompt: "Ajouter à l'écran d'accueil",
+    installBtn: "Installer",
+    proto: "Prototype",
+    builtWith: "Construit avec",
+  },
+};
+
+/* ═══════════════════════════════════════
+   DATA (based on Les Canetons PDF)
+   ═══════════════════════════════════════ */
+const CURRENT_FAMILY = "Dupont";
+
+const LAUNDRY_SCHEDULE = [
+  { week: 13, family: "Müller", done: true },
+  { week: 14, family: "Dupont", done: true },
+  { week: 15, family: "Schmidt", done: false, current: true },
+  { week: 16, family: "Lefèvre", done: false },
+  { week: 17, family: "Weber", done: false },
+  { week: 18, family: "Martin", done: false },
+  { week: 19, family: "Fischer", done: false },
+  { week: 20, family: "Becker", done: false },
+  { week: 21, family: "Dubois", done: false },
+  { week: 22, family: "Wagner", done: false },
+  { week: 23, family: "Moreau", done: false },
+  { week: 24, family: "Müller", done: false },
+  { week: 25, family: "Dupont", done: false },
+];
+
+const JOBS = [
+  { id: "hausmeister", icon: "🔧",
+    name: { de: "Hausmeister & Gestaltung", fr: "Maintenance & Aménagement" },
+    desc: { de: "Reparaturen, Renovierung, Verschönerungs\u00adwochenenden organisieren und leiten. Beratung bei größeren Projekten (Schall-/Klemmschutz).", fr: "Réparations, rénovation, organisation des week-ends d'embellissement. Conseil pour les grands projets." },
+    families: ["Müller", "Weber", "Fischer"], color: "#e07c24" },
+  { id: "festkomitee", icon: "🎉",
+    name: { de: "Festkomitee", fr: "Comité des fêtes" },
+    desc: { de: "Sommerfest, Sankt Martin, Weihnachtsfeier planen, organisieren & umsetzen. Inhaltliche Abstimmung mit Leitung & Team.", fr: "Planifier et organiser la fête d'été, la Saint-Martin et la fête de Noël. Coordination avec la direction." },
+    families: ["Dupont", "Martin", "Moreau"], color: "#c0392b" },
+  { id: "garten", icon: "🌱",
+    name: { de: "Gartenteam", fr: "Équipe jardin" },
+    desc: { de: "Pachtgarten Nähe Wellritzbach pflegen: Gießdienste, Rasenmähen, Unkraut jäten, Schädlings\u00adkontrolle, Zelt auf-/abbauen. 2× jährlich Gartentag.", fr: "Entretenir le jardin près de Wellritzbach : arrosage, tonte, désherbage, contrôle parasites. 2× par an journée jardin." },
+    families: ["Schmidt", "Bernard"], color: "#27ae60" },
+  { id: "it", icon: "💻",
+    name: { de: "IT & Digitalisierung", fr: "IT & Digitalisation" },
+    desc: { de: "Website & MS Teams pflegen. Fritzbox, Synology-Server, Surface, iPads warten. Digitale Prozesse vorantreiben & Kommunikation vereinfachen.", fr: "Maintenir le site web & MS Teams. Fritzbox, serveur Synology, Surface, iPads. Faire avancer la digitalisation." },
+    families: ["Lefèvre", "Becker"], color: "#2980b9" },
+  { id: "sponsor", icon: "🤝",
+    name: { de: "Sponsorteam", fr: "Équipe sponsors" },
+    desc: { de: "Finanzielle Mittel & Sachspenden für besondere Projekte, Ausflüge und pädagogisches Material beschaffen.", fr: "Rechercher financements & dons matériels pour projets spéciaux, sorties et matériel pédagogique." },
+    families: ["Wagner", "Dubois"], color: "#8e44ad" },
+  { id: "elternbeirat", icon: "🗳️",
+    name: { de: "Elternbeirat", fr: "Conseil des parents" },
+    desc: { de: "Vertrauensvolle Brücke zwischen Eltern & Kita-Leitung. Treffen alle 6–8 Wochen. Planung von Veranstaltungen, Rückmeldungen sammeln.", fr: "Lien de confiance entre parents & direction. Réunions toutes les 6–8 semaines. Planification et retours." },
+    families: ["Dupont", "Schmidt"], color: "#16a085" },
+];
+
+const EVENTS = [
+  { date: "2026-03-28", icon: "🚪", name: { de: "Tag der offenen Tür", fr: "Journée portes ouvertes" }, time: "11:00–13:00" },
+  { date: "2026-04-03", icon: "🧹", name: { de: "Verschönerungswochenende", fr: "Week-end embellissement" }, time: "10:00–16:00" },
+  { date: "2026-04-17", icon: "🗳️", name: { de: "Elternbeirat-Treffen", fr: "Réunion conseil parents" }, time: "19:30" },
+  { date: "2026-06-20", icon: "☀️", name: { de: "Sommerfest", fr: "Fête d'été" }, time: "14:00–18:00" },
+  { date: "2026-09-19", icon: "🧹", name: { de: "Verschönerungswochenende", fr: "Week-end embellissement" }, time: "10:00–16:00" },
+  { date: "2026-11-11", icon: "🏮", name: { de: "Laternenfest / Sankt Martin", fr: "Fête des lanternes / Saint-Martin" }, time: "17:00" },
+  { date: "2026-12-18", icon: "🎄", name: { de: "Weihnachtsfeier", fr: "Fête de Noël" }, time: "15:00–17:00" },
+];
+
+const SCHEDULE_KRIPPE = [
+  { time: "7:50–9:00", de: "Bringzeit", fr: "Accueil" },
+  { time: "9:00–9:15", de: "Morgenkreis", fr: "Cercle du matin" },
+  { time: "9:15–9:40", de: "Frühstück", fr: "Petit déjeuner" },
+  { time: "9:40–10:50", de: "Aktivität / Spielplatz", fr: "Activité / Aire de jeux" },
+  { time: "10:50–11:10", de: "Wickelzeit", fr: "Change" },
+  { time: "11:20–12:00", de: "Mittagessen", fr: "Repas du midi" },
+  { time: "12:00–14:30", de: "Mittagsschlaf", fr: "Sieste" },
+  { time: "14:00–14:45", de: "Freispiel / Abholzeit", fr: "Jeu libre / Départ" },
+  { time: "14:45–15:00", de: "Aufräumen", fr: "Rangement" },
+  { time: "15:00–15:30", de: "Goûter", fr: "Goûter" },
+  { time: "15:35–15:45", de: "Tagesabschluss", fr: "Fin de journée" },
+  { time: "15:45–17:00", de: "Abholzeit", fr: "Départ" },
+];
+
+const SCHEDULE_KIGA = [
+  { time: "7:50–9:00", de: "Bringzeit", fr: "Accueil" },
+  { time: "9:00–9:30", de: "Morgenkreis", fr: "Cercle du matin" },
+  { time: "9:30–10:00", de: "Frühstück", fr: "Petit déjeuner" },
+  { time: "10:00–10:30", de: "Spielplatz", fr: "Aire de jeux" },
+  { time: "10:30–10:45", de: "Aufräumen", fr: "Rangement" },
+  { time: "10:45–11:40", de: "Aktivität / Spiele", fr: "Activité / Jeux" },
+  { time: "11:45–12:00", de: "Ruhezeit", fr: "Temps calme" },
+  { time: "12:00–12:30", de: "Mittagessen", fr: "Repas du midi" },
+  { time: "12:45–14:30", de: "Sieste / Vorschule", fr: "Sieste / Prépa école" },
+  { time: "14:30–14:45", de: "Aufräumen", fr: "Rangement" },
+  { time: "14:45–15:00", de: "Ruhezeit", fr: "Temps calme" },
+  { time: "15:00–15:30", de: "Goûter", fr: "Goûter" },
+  { time: "15:45–17:00", de: "Abholzeit", fr: "Départ" },
+];
+
+/* ═══════════════════════════════════════
+   COMPONENTS
+   ═══════════════════════════════════════ */
+
+function DuckLogo({ size = 32 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" style={{ flexShrink: 0 }}>
+      <ellipse cx="50" cy="62" rx="30" ry="25" fill="#FFD93D" />
+      <circle cx="50" cy="35" r="18" fill="#FFD93D" />
+      <circle cx="44" cy="31" r="3" fill="#1a1a2e" />
+      <ellipse cx="55" cy="36" rx="8" ry="4" fill="#FF8C00" />
+      <ellipse cx="30" cy="70" rx="10" ry="4" fill="#FF8C00" transform="rotate(-15 30 70)" />
+      <ellipse cx="70" cy="70" rx="10" ry="4" fill="#FF8C00" transform="rotate(15 70 70)" />
+    </svg>
+  );
+}
+
+function Card({ children, style }) {
+  return (
+    <div style={{
+      background: "#fff", borderRadius: 14, padding: "20px 22px",
+      boxShadow: "0 1px 3px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.03)",
+      border: "1px solid #e8ede8", ...(style || {}),
+    }}>
+      {children}
+    </div>
+  );
+}
+
+function Badge({ color, children }) {
+  return (
+    <span style={{
+      display: "inline-block", fontSize: 11, fontWeight: 700, padding: "3px 10px",
+      borderRadius: 20, background: color + "18", color: color, letterSpacing: 0.3,
+    }}>
+      {children}
+    </span>
+  );
+}
+
+/* ─── Dashboard ─── */
+function Dashboard({ lang, t }) {
+  const myNextLaundry = LAUNDRY_SCHEDULE.find((l) => l.family === CURRENT_FAMILY && !l.done);
+  const currentWeekLaundry = LAUNDRY_SCHEDULE.find((l) => l.current);
+  const myJobs = JOBS.filter((j) => j.families.includes(CURRENT_FAMILY));
+  const upcoming = EVENTS.filter((e) => new Date(e.date) >= new Date()).slice(0, 4);
+  const locale = lang === "de" ? "de-DE" : "fr-FR";
+
+  return (
+    <div className="fade-in" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      {/* Welcome */}
+      <div style={{
+        background: "linear-gradient(135deg, #1a6b4a 0%, #2d8f65 50%, #3ba577 100%)",
+        borderRadius: 16, padding: "28px 26px", color: "#fff", position: "relative", overflow: "hidden",
+      }}>
+        <div style={{ position: "absolute", right: -10, top: -10, opacity: 0.08, fontSize: 140, lineHeight: 1 }}>🦆</div>
+        <div style={{ fontSize: 12, opacity: 0.75, fontWeight: 600, marginBottom: 4, letterSpacing: 1, textTransform: "uppercase" }}>{t.welcome}</div>
+        <div style={{ fontSize: 26, fontWeight: 800, fontFamily: "'Playfair Display', Georgia, serif", marginBottom: 2 }}>
+          {t.familyLabel} {CURRENT_FAMILY}
+        </div>
+        <div style={{ fontSize: 13, opacity: 0.7, marginTop: 8 }}>{t.childrenNote}</div>
+      </div>
+
+      {/* Quick cards */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <Card>
+          <div style={{ fontSize: 10, color: "#8a9a8a", fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, marginBottom: 10 }}>
+            {t.nextLaundry}
+          </div>
+          {myNextLaundry && (
+            <>
+              <div style={{ fontSize: 28, fontWeight: 800, color: "#1a6b4a", fontFamily: "'Playfair Display', Georgia, serif" }}>
+                {t.week} {myNextLaundry.week}
+              </div>
+              {myNextLaundry.current ? (
+                <Badge color="#c0392b">{t.yourTurn}</Badge>
+              ) : (
+                <div style={{ fontSize: 12, color: "#8a9a8a", marginTop: 4 }}>
+                  {myNextLaundry.week - (currentWeekLaundry ? currentWeekLaundry.week : 13)} {t.weeksUntil}
+                </div>
+              )}
+            </>
+          )}
+        </Card>
+        <Card>
+          <div style={{ fontSize: 10, color: "#8a9a8a", fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, marginBottom: 10 }}>
+            {t.yourJob}
+          </div>
+          {myJobs.map((j) => (
+            <div key={j.id} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+              <span style={{ fontSize: 20 }}>{j.icon}</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: j.color }}>{j.name[lang]}</span>
+            </div>
+          ))}
+        </Card>
+      </div>
+
+      {/* Events */}
+      <Card>
+        <div style={{ fontSize: 10, color: "#8a9a8a", fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, marginBottom: 14 }}>
+          {t.upcomingEvents}
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {upcoming.map((ev, i) => {
+            const d = new Date(ev.date);
+            const diffDays = Math.round((d - new Date()) / (1000 * 60 * 60 * 24));
+            const isSoon = diffDays >= 0 && diffDays <= 7;
+            return (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 14, animation: `slideUp 0.3s ease ${i * 0.08}s both` }}>
+                <div style={{
+                  width: 48, height: 48, borderRadius: 12, flexShrink: 0,
+                  background: isSoon ? "#1a6b4a" : "#f0f5f0", color: isSoon ? "#fff" : "#1a6b4a",
+                  display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", fontWeight: 700,
+                }}>
+                  <span style={{ fontSize: 17, lineHeight: 1 }}>{d.getDate()}</span>
+                  <span style={{ fontSize: 9, textTransform: "uppercase", opacity: 0.8 }}>
+                    {d.toLocaleDateString(locale, { month: "short" })}
+                  </span>
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, fontSize: 14, color: "#1a1a2e" }}>{ev.icon} {ev.name[lang]}</div>
+                  <div style={{ fontSize: 12, color: "#8a9a8a" }}>{ev.time}</div>
+                </div>
+                {isSoon && <Badge color="#1a6b4a">{t.thisWeek}</Badge>}
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+/* ─── Laundry ─── */
+function Laundry({ lang, t }) {
+  return (
+    <div className="fade-in" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <Card style={{ background: "#f7faf7", borderColor: "#d4e4d4" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <span style={{ fontSize: 28 }}>🧺</span>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 15, color: "#1a6b4a" }}>{t.rotationInfo}</div>
+            <div style={{ fontSize: 12, color: "#8a9a8a", marginTop: 2 }}>{t.rotationSub}</div>
+          </div>
+        </div>
+      </Card>
+      <Card>
+        <table style={{ width: "100%", borderCollapse: "separate", borderSpacing: "0 4px", fontSize: 14 }}>
+          <thead>
+            <tr style={{ textAlign: "left" }}>
+              <th style={{ padding: "8px 12px", fontSize: 10, color: "#8a9a8a", fontWeight: 700, textTransform: "uppercase", letterSpacing: 1 }}>{t.week}</th>
+              <th style={{ padding: "8px 12px", fontSize: 10, color: "#8a9a8a", fontWeight: 700, textTransform: "uppercase", letterSpacing: 1 }}>{t.family}</th>
+              <th style={{ padding: "8px 12px", fontSize: 10, color: "#8a9a8a", fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, textAlign: "right" }}>{t.status}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {LAUNDRY_SCHEDULE.map((row) => {
+              const isMe = row.family === CURRENT_FAMILY;
+              return (
+                <tr key={row.week} style={{
+                  background: row.current ? "#f0f9f0" : isMe ? "#fef9e7" : "transparent",
+                }}>
+                  <td style={{ padding: "11px 12px", fontWeight: 700, color: "#1a6b4a", borderRadius: "10px 0 0 10px" }}>
+                    {t.week} {row.week}
+                    {row.current && <span style={{ marginLeft: 6, color: "#c0392b", fontSize: 8 }}>●</span>}
+                  </td>
+                  <td style={{ padding: "11px 12px", fontWeight: isMe ? 700 : 500, color: isMe ? "#c0392b" : "#333" }}>
+                    {row.family} {isMe ? (lang === "de" ? "(du)" : "(toi)") : ""}
+                  </td>
+                  <td style={{ padding: "11px 12px", textAlign: "right", borderRadius: "0 10px 10px 0" }}>
+                    {row.done ? <Badge color="#27ae60">{t.done} ✓</Badge>
+                     : row.current ? <Badge color="#e07c24">{t.current}</Badge>
+                     : <span style={{ fontSize: 12, color: "#ccc" }}>{t.pending}</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  );
+}
+
+/* ─── Jobs ─── */
+function Jobs({ lang, t }) {
+  const [expanded, setExpanded] = useState(null);
+  return (
+    <div className="fade-in" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {JOBS.map((job, i) => {
+        const open = expanded === job.id;
+        const mine = job.families.includes(CURRENT_FAMILY);
+        return (
+          <Card key={job.id} style={{
+            cursor: "pointer", border: mine ? "2px solid " + job.color + "40" : "1px solid #e8ede8",
+            animation: `slideUp 0.3s ease ${i * 0.05}s both`,
+          }}>
+            <div className="tap-target" onClick={() => setExpanded(open ? null : job.id)}>
+              <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                <div style={{
+                  width: 44, height: 44, borderRadius: 12, fontSize: 22, flexShrink: 0,
+                  background: job.color + "15", display: "flex", alignItems: "center", justifyContent: "center",
+                }}>{job.icon}</div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <span style={{ fontWeight: 700, fontSize: 15, color: "#1a1a2e" }}>{job.name[lang]}</span>
+                    {mine && <Badge color={job.color}>{t.yourRole}</Badge>}
+                  </div>
+                  <div style={{ fontSize: 12, color: "#8a9a8a", marginTop: 3 }}>
+                    {job.families.length} {t.families}
+                  </div>
+                </div>
+                <span style={{ fontSize: 18, color: "#bbb", transform: open ? "rotate(180deg)" : "none", transition: "transform 0.2s" }}>▾</span>
+              </div>
+            </div>
+            {open && (
+              <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid #eee" }}>
+                <div style={{ fontSize: 13, color: "#555", lineHeight: 1.6, marginBottom: 14 }}>{job.desc[lang]}</div>
+                <div style={{ fontSize: 10, color: "#8a9a8a", fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 }}>{t.members}</div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {job.families.map((f) => (
+                    <span key={f} style={{
+                      fontSize: 12, padding: "4px 12px", borderRadius: 20,
+                      background: f === CURRENT_FAMILY ? job.color : "#f0f5f0",
+                      color: f === CURRENT_FAMILY ? "#fff" : "#555",
+                      fontWeight: f === CURRENT_FAMILY ? 700 : 500,
+                    }}>{f}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ─── Schedule ─── */
+function Schedule({ lang, t }) {
+  const [group, setGroup] = useState("krippe");
+  const data = group === "krippe" ? SCHEDULE_KRIPPE : SCHEDULE_KIGA;
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+
+  return (
+    <div className="fade-in" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div style={{ display: "flex", gap: 8 }}>
+        {[
+          { key: "krippe", label: "🐣 " + t.krippe, sub: "10 Mon.–3 J." },
+          { key: "kiga", label: "🦆 " + t.kindergarten, sub: "3 J.–Schule" },
+        ].map((g) => (
+          <button key={g.key} className="tap-target" onClick={() => setGroup(g.key)} style={{
+            flex: 1, padding: "14px 16px", borderRadius: 12, textAlign: "left", cursor: "pointer", fontFamily: "inherit",
+            border: group === g.key ? "2px solid #1a6b4a" : "1.5px solid #ddd",
+            background: group === g.key ? "#f0f9f0" : "#fff",
+          }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: group === g.key ? "#1a6b4a" : "#888" }}>{g.label}</div>
+            <div style={{ fontSize: 11, color: "#aaa", marginTop: 2 }}>{g.sub}</div>
+          </button>
+        ))}
+      </div>
+      <Card>
+        {data.map((row, i) => {
+          const [startStr] = row.time.split("–");
+          const [h, m] = startStr.split(":").map(Number);
+          const startMin = h * 60 + m;
+          const next = data[i + 1];
+          let endMin = 17 * 60;
+          if (next) { const [ns] = next.time.split("–"); const [nh, nm] = ns.split(":").map(Number); endMin = nh * 60 + nm; }
+          const isCurrent = nowMin >= startMin && nowMin < endMin;
+          return (
+            <div key={i} style={{
+              display: "flex", alignItems: "center", gap: 14, padding: "12px 6px", borderRadius: 10,
+              background: isCurrent ? "#f0f9f0" : "transparent",
+              borderLeft: isCurrent ? "3px solid #1a6b4a" : "3px solid transparent",
+              borderBottom: i < data.length - 1 ? "1px solid #f5f5f5" : "none",
+            }}>
+              <div style={{ width: 85, fontSize: 12, fontWeight: 600, color: isCurrent ? "#1a6b4a" : "#8a9a8a", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
+                {row.time}
+              </div>
+              <div style={{ flex: 1 }}>
+                <span style={{ fontSize: 14, fontWeight: isCurrent ? 700 : 500, color: isCurrent ? "#1a6b4a" : "#333" }}>
+                  {row[lang]}
+                </span>
+                <span style={{ fontSize: 12, color: "#bbb", marginLeft: 8, fontStyle: "italic" }}>
+                  {row[lang === "de" ? "fr" : "de"]}
+                </span>
+              </div>
+              {isCurrent && <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#1a6b4a", flexShrink: 0, animation: "pulse 2s infinite" }} />}
+            </div>
+          );
+        })}
+      </Card>
+    </div>
+  );
+}
+
+/* ─── Events ─── */
+function Events({ lang, t }) {
+  const upcoming = EVENTS.filter((e) => new Date(e.date) >= new Date());
+  const locale = lang === "de" ? "de-DE" : "fr-FR";
+  return (
+    <div className="fade-in" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {upcoming.map((ev, i) => {
+        const d = new Date(ev.date);
+        const diff = Math.round((d - new Date()) / (1000 * 60 * 60 * 24));
+        const soon = diff >= 0 && diff <= 7;
+        return (
+          <Card key={i} style={{
+            border: soon ? "2px solid #1a6b4a" : "1px solid #e8ede8",
+            background: soon ? "#f7fef7" : "#fff",
+            animation: `slideUp 0.3s ease ${i * 0.06}s both`,
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+              <div style={{
+                width: 56, height: 56, borderRadius: 14, flexShrink: 0,
+                background: "linear-gradient(135deg, #1a6b4a, #2d8f65)", color: "#fff",
+                display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", fontWeight: 800,
+              }}>
+                <span style={{ fontSize: 20, lineHeight: 1 }}>{d.getDate()}</span>
+                <span style={{ fontSize: 9, textTransform: "uppercase", opacity: 0.8, letterSpacing: 0.5 }}>
+                  {d.toLocaleDateString(locale, { month: "short" })}
+                </span>
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: 15, color: "#1a1a2e", marginBottom: 2 }}>{ev.icon} {ev.name[lang]}</div>
+                <div style={{ fontSize: 13, color: "#8a9a8a" }}>
+                  {d.toLocaleDateString(locale, { weekday: "long" })} · {ev.time}
+                </div>
+              </div>
+              {soon && <Badge color="#1a6b4a">{t.thisWeek}</Badge>}
+            </div>
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════
+   APP ROOT
+   ═══════════════════════════════════════ */
+function App() {
+  const [lang, setLang] = useState("de");
+  const [tab, setTab] = useState("dashboard");
+  const [showInstall, setShowInstall] = useState(false);
+  const deferredPrompt = useRef(null);
+  const t = LANG[lang];
+
+  // PWA install prompt
+  useEffect(() => {
+    const handler = (e) => { e.preventDefault(); deferredPrompt.current = e; setShowInstall(true); };
+    window.addEventListener("beforeinstallprompt", handler);
+
+    // On iOS show manual install hint
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    const isStandalone = window.navigator.standalone || window.matchMedia("(display-mode: standalone)").matches;
+    if (isIOS && !isStandalone) setShowInstall(true);
+
+    return () => window.removeEventListener("beforeinstallprompt", handler);
+  }, []);
+
+  const handleInstall = async () => {
+    if (deferredPrompt.current) {
+      deferredPrompt.current.prompt();
+      const result = await deferredPrompt.current.userChoice;
+      if (result.outcome === "accepted") setShowInstall(false);
+      deferredPrompt.current = null;
+    } else {
+      // iOS — just dismiss, they'll use Share > Add to Home Screen
+      setShowInstall(false);
+    }
+  };
+
+  const TAB_ICONS = { dashboard: "📋", laundry: "🧺", jobs: "👥", schedule: "🕐", events: "📅" };
+
+  return (
+    <div style={{ maxWidth: 520, margin: "0 auto", minHeight: "100vh" }}>
+      {/* Install banner */}
+      {showInstall && (
+        <div className="install-banner">
+          <span>📲 {t.installPrompt}</span>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <button className="install-btn" onClick={handleInstall}>{t.installBtn}</button>
+            <button className="install-dismiss" onClick={() => setShowInstall(false)}>×</button>
+          </div>
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="app-header" style={{
+        background: "#fff", borderBottom: "1px solid #e8ede8",
+        padding: "16px 20px 0", position: "sticky", top: 0, zIndex: 100,
+      }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingBottom: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <DuckLogo size={36} />
+            <div>
+              <div style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: 18, fontWeight: 800, color: "#1a6b4a", lineHeight: 1.1 }}>
+                {t.title}
+              </div>
+              <div style={{ fontSize: 11, color: "#8a9a8a", fontWeight: 500 }}>{t.subtitle}</div>
+            </div>
+          </div>
+          <button className="tap-target" onClick={() => setLang(lang === "de" ? "fr" : "de")} style={{
+            fontSize: 13, fontWeight: 600, color: "#1a6b4a", background: "#f0f9f0",
+            border: "1.5px solid #c8e0c8", borderRadius: 20, padding: "6px 14px",
+            cursor: "pointer", fontFamily: "inherit",
+          }}>{t.switchLang}</button>
+        </div>
+        <div className="tab-scroll" style={{
+          display: "flex", gap: 0, overflowX: "auto", WebkitOverflowScrolling: "touch",
+        }}>
+          {Object.entries(t.tabs).map(([key, label]) => (
+            <button key={key} className="tap-target" onClick={() => setTab(key)} style={{
+              padding: "10px 14px", fontSize: 13, fontWeight: tab === key ? 700 : 500,
+              fontFamily: "inherit", border: "none",
+              borderBottom: tab === key ? "3px solid #1a6b4a" : "3px solid transparent",
+              background: "transparent", color: tab === key ? "#1a6b4a" : "#8a9a8a",
+              cursor: "pointer", whiteSpace: "nowrap",
+            }}>
+              {TAB_ICONS[key]} {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Content */}
+      <div style={{ padding: "20px 16px 32px" }}>
+        {tab === "dashboard" && <Dashboard lang={lang} t={t} />}
+        {tab === "laundry" && <Laundry lang={lang} t={t} />}
+        {tab === "jobs" && <Jobs lang={lang} t={t} />}
+        {tab === "schedule" && <Schedule lang={lang} t={t} />}
+        {tab === "events" && <Events lang={lang} t={t} />}
+      </div>
+
+      {/* Footer */}
+      <div className="app-footer" style={{ textAlign: "center", padding: "0 16px 24px", fontSize: 11, color: "#b0b8b0" }}>
+        {t.proto} · Les Canetons Elternportal · {t.builtWith} ♥
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+
+<script>
+// Register service worker
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(function() {});
+}
+</script>
+</body>
+</html>
